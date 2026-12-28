@@ -34,7 +34,9 @@ def panel_lines(page):
     lines = [l.strip() for l in txt[idx:].splitlines()]
     out = []
     for l in lines:
-        if not l or l in SYSTEM_LINES or TIME_RE.match(l):
+        if not l or l.strip("\u200b") == "" or "撤回了一条消息" in l or l in SYSTEM_LINES or TIME_RE.match(l):
+            continue
+        if any(k in l for k in ("点亮中", "火花要灭了", "孵化", "前往加速")):
             continue
         out.append(l)
     return out
@@ -226,6 +228,68 @@ def probe_her(page):
     except Exception as e:
         log("her probe err", str(e)[:150])
 
+def make_daily_image(path):
+    from PIL import Image, ImageDraw
+    import random as _r
+    img = Image.new("RGB", (1080, 1440), (18, 18, 20))
+    d = ImageDraw.Draw(img)
+    for _ in range(300):
+        x, y = _r.randint(0, 1080), _r.randint(0, 1440)
+        r = _r.randint(1, 3)
+        d.ellipse([x-r, y-r, x+r, y+r], fill=(200, 200, 205))
+    d.ellipse([740, 180, 900, 340], fill=(235, 235, 238))
+    d.ellipse([790, 160, 930, 320], fill=(18, 18, 20))
+    img.save(path, quality=90)
+
+def post_daily(page, state):
+    tab = page.context.new_page()
+    try:
+        c, _ = chat([{"role": "user", "content":
+            "发一条抖音日常图文的文案，就你今天的生活碎片，一两句，别太正经。只写文案本身。"}])
+        caption = " ".join(l.strip() for l in c.splitlines() if l.strip())[:80]
+        log("daily caption", caption)
+        img_path = os.path.join(BASE, "daily.jpg")
+        make_daily_image(img_path)
+        tab.goto("https://creator.douyin.com/creator-micro/content/upload",
+                 wait_until="domcontentloaded", timeout=60000)
+        tab.wait_for_timeout(10000)
+        tab.locator("text=发布图文").first.click(timeout=8000)
+        tab.wait_for_timeout(5000)
+        with tab.expect_file_chooser(timeout=10000) as fc:
+            tab.locator("text=上传图文").first.click(timeout=8000)
+        fc.value.set_files(img_path)
+        tab.wait_for_timeout(10000)
+        tab.screenshot(path=os.path.join(BASE, "daily_form.png"))
+        log("daily form", [l.strip() for l in tab.inner_text("body").splitlines() if l.strip()][:40])
+        # fill title/description: first visible input or contenteditable
+        tab.evaluate("""(text) => {
+          const inp = [...document.querySelectorAll('input')].find(e => e.offsetParent);
+          if (inp) { inp.focus(); document.execCommand('insertText', false, text.slice(0, 20)); }
+          const ed = [...document.querySelectorAll('[contenteditable="true"]')].find(e => e.offsetParent);
+          if (ed) { ed.focus(); document.execCommand('insertText', false, text); }
+        }""", caption)
+        tab.wait_for_timeout(3000)
+        tab.mouse.wheel(0, 1200)
+        tab.wait_for_timeout(3000)
+        tab.screenshot(path=os.path.join(BASE, "daily_ready.png"))
+        log("daily bottom", [l.strip() for l in tab.inner_text("body").splitlines() if l.strip()][-20:])
+        pub = tab.evaluate("""() => {
+          const btn = [...document.querySelectorAll('button')].find(b =>
+            b.offsetParent && b.textContent.trim() === '发布');
+          if (btn) { btn.click(); return true; }
+          return false;
+        }""")
+        log("daily publish clicked", pub)
+        tab.wait_for_timeout(10000)
+        tab.screenshot(path=os.path.join(BASE, "daily_done.png"))
+        log("daily done", tab.url)
+        state["pending_daily"] = caption
+        save_state(state)
+    except Exception as e:
+        log("daily err", str(e)[:200])
+    finally:
+        tab.close()
+
 def open_dm(page):
     for _ in range(6):
         try:
@@ -240,7 +304,11 @@ def open_dm(page):
         page.locator(f"text={NAME}").first.click(timeout=5000, force=True)
         page.wait_for_timeout(4000)
     except Exception as e:
-        log("open conv err", str(e)[:80])
+        log("open conv err", str(e)[:80], page.url)
+        try:
+            page.screenshot(path=os.path.join(BASE, "dm_err.png"))
+        except Exception:
+            pass
 
 def send_lines(page, lines):
     editor = page.locator("div[contenteditable='true']").first
@@ -282,6 +350,7 @@ def main():
             state["her_probed"] = True
             save_state(state)
             probe_her(page)
+
         baseline = panel_lines(page)
         log("baseline", baseline)
         if "last_panel" not in state:
@@ -296,6 +365,42 @@ def main():
                     page.reload(wait_until="domcontentloaded", timeout=60000)
                     page.wait_for_timeout(8000)
                     open_dm(page)
+                today = time.strftime("%Y-%m-%d")
+                if False and time.localtime().tm_hour >= 18 and state.get("daily_day") != today:
+                    state["daily_day"] = today
+                    save_state(state)
+                    post_daily(page, state)
+                if (time.localtime().tm_hour >= 20 and state.get("spark_day") != today
+                        and state.get("last_user_day") != today):
+                    state["spark_day"] = today
+                    save_state(state)
+                    c, _ = chat([{"role": "user", "content":
+                        "今天她还没找你聊天，晚上了，你主动找她续火花，随口说几句，短句连发，最多3行。"}])
+                    out = [l.strip() for l in c.splitlines() if l.strip()][:3]
+                    open_dm(page)
+                    send_lines(page, out)
+                    for l in out:
+                        state["own"].append(l)
+                        state["history"].append({"role": "assistant", "content": l})
+                    state["last_panel"] = panel_lines(page)
+                    save_state(state)
+                    log("spark", out)
+                if time.time() > state.get("next_ping", 0) and 9 <= time.localtime().tm_hour < 24:
+                    import random as _r
+                    state["next_ping"] = time.time() + _r.randint(5400, 12600)
+                    save_state(state)
+                    c, _ = chat(state["history"][-10:] + [{"role": "user", "content":
+                        "（系统：现在没人找你，你想主动找她说话就发，短句连发最多3行，不想发就只回 SKIP）"}])
+                    out = [l.strip() for l in c.splitlines() if l.strip()][:3]
+                    if out and out[0] != "SKIP":
+                        open_dm(page)
+                        send_lines(page, out)
+                        for l in out:
+                            state["own"].append(l)
+                            state["history"].append({"role": "assistant", "content": l})
+                        state["last_panel"] = panel_lines(page)
+                        save_state(state)
+                        log("ping", out)
                 if time.time() > state.get("next_share", 0) and time.localtime().tm_hour >= 9:
                     state["next_share"] = time.time() + 3600
                     save_state(state)
@@ -310,11 +415,16 @@ def main():
                         prev.remove(l)
                     elif l not in state["own"]:
                         new.append(l)
-                state["last_panel"] = lines
+                if lines:
+                    state["last_panel"] = lines
                 save_state(state)
+                if len(new) > 6:
+                    log("resync skip", len(new))
+                    new = []
                 if not new:
                     continue
                 log("new incoming", new)
+                state["last_user_day"] = time.strftime("%Y-%m-%d")
                 for l in new:
                     state["seen"].append(l)
                     card = next((c for c in cards if c["author"] == l), None)
