@@ -1,0 +1,192 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>应怜生</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;background:#f2f2f7;color:#000;margin:0}
+.wrap{max-width:600px;margin:0 auto;padding:0 16px 96px}
+header{position:sticky;top:0;z-index:2;margin:0 -16px;padding:52px 20px 10px;background:rgba(242,242,247,.82);backdrop-filter:blur(20px)}
+header h1{font-size:34px;font-weight:700;margin:0;letter-spacing:.3px}
+header p{margin:2px 0 0;color:#8e8e93;font-size:15px}
+.tab{display:none}.tab.on{display:block}
+.group{background:#fff;border-radius:12px;overflow:hidden;margin:18px 0}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:.5px solid #e5e5ea;font-size:16px}
+.row:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.row small{display:block;color:#8e8e93;font-size:13px;margin-top:2px}
+.folder{width:34px;height:34px;border-radius:8px;background:#f2f2f7;display:flex;align-items:center;justify-content:center;flex:none}
+.folder svg{width:20px;height:20px;stroke:#000;fill:none;stroke-width:1.6}
+.chev{color:#c7c7cc;font-size:18px}
+.del{border:0;background:none;color:#ff3b30;font-size:15px;cursor:pointer;padding:4px}
+.addrow{display:flex;gap:10px;padding:12px 16px}
+.addrow input{flex:1;border:0;background:#f2f2f7;border-radius:10px;padding:10px 12px;font-size:16px;outline:none}
+.btn{background:#000;color:#fff;border:0;border-radius:999px;padding:10px 20px;font-size:15px;cursor:pointer}
+.btn:active{opacity:.7}
+.empty{padding:14px 16px;color:#8e8e93;font-size:15px}
+.msg{padding:5px 2px;display:flex}.msg.me{justify-content:flex-end}
+.bubble{background:#e9e9eb;border-radius:20px;padding:9px 14px;max-width:78%;font-size:16px;line-height:1.4}
+.me .bubble{background:#000;color:#fff}
+.video{width:80%;background:#fff;border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.video img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+.video .meta{padding:10px 12px}.video .title{font-size:15px;line-height:1.4}
+.video .author{color:#8e8e93;font-size:13px;margin-top:4px}
+textarea{width:100%;min-height:52vh;border:0;border-radius:12px;background:#fff;padding:14px;font-size:15px;line-height:1.65;outline:none;font-family:inherit;resize:vertical}
+.field{padding:12px 16px;border-bottom:.5px solid #e5e5ea}
+.field:last-child{border-bottom:0}
+.field label{display:block;color:#8e8e93;font-size:13px;margin-bottom:5px}
+.field input{width:100%;border:0;font-size:16px;outline:none;padding:2px 0;background:none}
+.bar{display:flex;gap:12px;align-items:center;margin:14px 2px}
+.toast{color:#8e8e93;font-size:13px}
+.editor{display:none;padding:14px 16px;border-top:.5px solid #e5e5ea;background:#fbfbfd}
+.editor.on{display:block}
+.seg{display:flex;background:#e9e9eb;border-radius:9px;padding:2px;margin:10px 0}
+.seg button{flex:1;border:0;background:none;padding:7px 0;font-size:14px;border-radius:7px;cursor:pointer;color:#000}
+.seg button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:600}
+.wline{display:flex;align-items:center;gap:10px;font-size:15px;margin:10px 0}
+.wline input[type=number]{width:72px;border:0;background:#f2f2f7;border-radius:8px;padding:8px;font-size:15px;outline:none}
+.wline input[type=text]{flex:1;border:0;background:#f2f2f7;border-radius:8px;padding:9px 10px;font-size:15px;outline:none}
+.switch{position:relative;width:51px;height:31px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#e9e9eb;border-radius:999px;transition:.2s;cursor:pointer}
+.switch span:before{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;background:#fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:.2s}
+.switch input:checked+span{background:#34c759}
+.switch input:checked+span:before{transform:translateX(20px)}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(600px,100%);display:flex;background:rgba(249,249,249,.88);backdrop-filter:blur(20px);border-top:.5px solid #d1d1d6;z-index:3;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:7px 0 5px;font-size:10px;color:#8e8e93;cursor:pointer}
+nav button.on{color:#000}
+nav svg{width:25px;height:25px;display:block;margin:0 auto 2px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+</style></head><body><div class="wrap">
+<header><h1 id="title">记忆</h1><p>应怜生 · 抖音与小手机共享</p></header>
+
+<section class="tab on" id="t-memory">
+<div class="group" id="notes"></div>
+<div class="group"><div class="addrow"><input id="new" placeholder="添加一条记忆"><button class="btn" id="addbtn">添加</button></div></div>
+</section>
+
+<section class="tab" id="t-chat"><div id="chat" style="margin-top:14px"></div></section>
+
+<section class="tab" id="t-persona">
+<textarea id="persona" style="margin-top:18px"></textarea>
+<div class="bar"><button class="btn" onclick="saveFile('persona')">保存人设</button><span class="toast" id="toast-persona"></span></div>
+</section>
+
+<section class="tab" id="t-world">
+<div class="group" id="books"></div>
+<div class="bar"><button class="btn" onclick="addBook()">＋ 新世界书</button><span class="toast" id="toast-world"></span></div>
+</section>
+
+<section class="tab" id="t-model">
+<div class="group">
+<div class="field"><label>模型名</label><input id="model"></div>
+<div class="field"><label>API 地址</label><input id="api_base"></div>
+<div class="field"><label>API Key（留空不改）</label><input id="api_key" type="password"></div>
+</div>
+<div class="bar"><button class="btn" onclick="saveConfig()">保存</button><span class="toast" id="toast-model"></span></div>
+</section>
+</div>
+
+<nav>
+<button class="on" onclick="go('memory',this,'记忆')"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>记忆</button>
+<button onclick="go('chat',this,'私信')"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>私信</button>
+<button onclick="go('persona',this,'人设')"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>人设</button>
+<button onclick="go('world',this,'世界书')"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>世界书</button>
+<button onclick="go('model',this,'模型')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>模型</button>
+</nav>
+<script>
+const key=new URLSearchParams(location.search).get('key')||'';
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let books=[];
+function go(id,btn,title){
+ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+ document.getElementById('t-'+id).classList.add('on');
+ document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));
+ btn.classList.add('on');document.getElementById('title').textContent=title;window.scrollTo(0,0);
+}
+const posName={front:'前',mid:'中',back:'后'};
+function renderBooks(){
+ const sorted=[...books].sort((a,b)=>({front:0,mid:1,back:2}[a.position]-{front:0,mid:1,back:2}[b.position])||a.weight-b.weight);
+ document.getElementById('books').innerHTML=sorted.map(b=>{
+  const i=books.indexOf(b);
+  return `<div>
+  <div class="row" onclick="toggleBook(${i})">
+   <div class="folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+   <div class="grow">${esc(b.name)}<small>${posName[b.position]} · 权重 ${b.weight}${b.enabled?'':' · 已关闭'}</small></div>
+   <span class="chev">›</span>
+  </div>
+  <div class="editor" id="ed-${i}">
+   <div class="wline"><input type="text" id="bn-${i}" value="${esc(b.name)}" placeholder="名称">
+   <label class="switch"><input type="checkbox" id="be-${i}" ${b.enabled?'checked':''}><span></span></label></div>
+   <div class="seg" id="bp-${i}">
+    ${['front','mid','back'].map(p=>`<button class="${b.position==p?'on':''}" onclick="setPos(${i},'${p}',this)">${posName[p]}</button>`).join('')}
+   </div>
+   <div class="wline">权重 <input type="number" id="bw-${i}" value="${b.weight}"> <span style="color:#8e8e93;font-size:13px">越小越靠前</span></div>
+   <textarea id="bc-${i}" style="min-height:34vh;background:#f2f2f7">${esc(b.content)}</textarea>
+   <div class="bar"><button class="btn" onclick="saveBook(${i})">保存</button>
+   <button class="del" onclick="delBook(${i})">删除这本</button></div>
+  </div></div>`;
+ }).join('')||'<div class="empty">暂无世界书</div>';
+}
+function toggleBook(i){document.getElementById('ed-'+i).classList.toggle('on')}
+function setPos(i,p,btn){books[i].position=p;
+ btn.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));btn.classList.add('on');}
+async function pushBooks(){
+ await fetch('/api/worldbooks?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({books})});
+ document.getElementById('toast-world').textContent='已保存，下条回复生效';
+}
+async function saveBook(i){
+ books[i].name=document.getElementById('bn-'+i).value;
+ books[i].enabled=document.getElementById('be-'+i).checked;
+ books[i].weight=parseInt(document.getElementById('bw-'+i).value)||100;
+ books[i].content=document.getElementById('bc-'+i).value;
+ await pushBooks();renderBooks();
+}
+async function delBook(i){books.splice(i,1);await pushBooks();renderBooks();}
+async function addBook(){
+ books.push({id:'b'+Date.now(),name:'新世界书',content:'',position:'mid',weight:50,enabled:true});
+ await pushBooks();renderBooks();
+}
+async function loadLive(){
+ const d=await (await fetch('/api/memory?key='+key)).json();
+ document.getElementById('notes').innerHTML=d.notes.map((n,i)=>
+  `<div class="row"><div class="grow">${esc(n.note)}</div><button class="del" onclick="del(${i})">删除</button></div>`).join('')
+  ||'<div class="empty">暂无记忆</div>';
+ document.getElementById('chat').innerHTML=d.history.map(m=>{
+  const me=m.role!='user';
+  if(m.type=='video')return `<div class="msg ${me?'me':''}"><a class="video" href="${m.url||'#'}" target="_blank">
+   ${m.cover?`<img src="${m.cover}">`:''}<div class="meta"><div class="title">${esc(m.title||m.content||'视频')}</div>
+   <div class="author">@${esc(m.author||'未知作者')} · 抖音</div></div></a></div>`;
+  return `<div class="msg ${me?'me':''}"><span class="bubble">${esc(m.content)}</span></div>`;
+ }).join('');
+}
+async function load(){
+ await loadLive();
+ const f=await (await fetch('/api/file?name=persona&key='+key)).json();
+ document.getElementById('persona').value=f.content||'';
+ const w=await (await fetch('/api/worldbooks?key='+key)).json();
+ books=w.books||[];renderBooks();
+ const c=await (await fetch('/api/config?key='+key)).json();
+ document.getElementById('model').value=c.model||'';
+ document.getElementById('api_base').value=c.api_base||'';
+ document.getElementById('api_key').placeholder=c.api_key_masked||'';
+}
+document.getElementById('addbtn').addEventListener('click',async()=>{
+ const inp=document.getElementById('new');const v=inp.value.trim();if(!v)return;
+ const r=await fetch('/api/memory?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:v})});
+ if(r.ok){inp.value='';load();}
+});
+async function del(i){await fetch('/api/memory?key='+key,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({index:i})});load();}
+async function saveFile(name){
+ await fetch('/api/file?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name,content:document.getElementById(name).value})});
+ document.getElementById('toast-'+name).textContent='已保存，下条回复生效';
+}
+async function saveConfig(){
+ await fetch('/api/config?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({model:document.getElementById('model').value,
+   api_base:document.getElementById('api_base').value,
+   api_key:document.getElementById('api_key').value})});
+ document.getElementById('toast-model').textContent='已保存，下条回复生效';
+}
+load();
+setInterval(loadLive,15000);
+</script></body></html>

@@ -1,0 +1,9 @@
+.env
+profile/
+state.json
+shared_memory.json
+worldbooks.json
+persona.txt
+*.log
+*.png
+__pycache__/
