@@ -12,7 +12,7 @@ Object.defineProperty(navigator, 'plugins', {get: () => [1,2,3,4,5]});
 Object.defineProperty(navigator, 'languages', {get: () => ['zh-CN','zh','en']});
 window.chrome = {runtime: {}};
 """
-SYSTEM_LINES = {"你们已互相关注对方", "我们已互相关注，可以开始聊天了", "已读", "发送消息", NAME}
+SYSTEM_LINES = {"你们已互相关注对方", "我们已互相关注，可以开始聊天了", "已读", "发送消息", NAME, "暂不支持该消息类型展示", "请到抖音手机端查看"}
 TIME_RE = re.compile(r"^(\d{1,2}:\d{2}|刚刚|昨天.*|\d+分钟前|\d+小时前|\d+月\d+日.*|\d{4}.*)$")
 
 def load_state():
@@ -90,6 +90,19 @@ def share_video(page, state):
             tab.wait_for_timeout(2000)
         except Exception:
             pass
+        tab.mouse.click(1235, 710)
+        tab.wait_for_timeout(4000)
+        rec = tab.evaluate("""() => {
+          const el = [...document.querySelectorAll('*')].find(e =>
+            e.children.length === 0 && e.textContent.trim() === '推荐');
+          if (el) { el.click(); return true; }
+          return false;
+        }""")
+        log("recommend clicked", rec)
+        tab.wait_for_timeout(3000)
+        tab.screenshot(path=os.path.join(BASE, "more_menu.png"))
+        tab.keyboard.press("Escape")
+        tab.wait_for_timeout(2000)
         tab.mouse.click(1235, 565)
         tab.wait_for_timeout(5000)
         tab.screenshot(path=os.path.join(BASE, "share_panel.png"))
@@ -171,6 +184,48 @@ def video_title(page, author):
             pass
         return "", ""
 
+def probe_profile(page):
+    try:
+        tab = page.context.new_page()
+        tab.goto("https://www.douyin.com/user/self", wait_until="domcontentloaded", timeout=60000)
+        tab.wait_for_timeout(10000)
+        tab.mouse.click(475, 95)
+        tab.wait_for_timeout(5000)
+        tab.evaluate("""() => {
+          const inp = [...document.querySelectorAll('input')].find(i => i.offsetParent && i.value);
+          if (inp) { inp.focus(); inp.select(); }
+        }""")
+        tab.keyboard.type("Char", delay=120)
+        tab.mouse.click(640, 470)
+        tab.wait_for_timeout(1000)
+        tab.keyboard.type("老婆酱：@朋友昵称", delay=120)
+        tab.wait_for_timeout(3000)
+        tab.screenshot(path=os.path.join(BASE, "bio_edit.png"))
+        try:
+            tab.locator(f"text={NAME}").last.click(timeout=3000)
+            tab.wait_for_timeout(2000)
+        except Exception:
+            pass
+        tab.mouse.click(725, 595)
+        tab.wait_for_timeout(6000)
+        tab.screenshot(path=os.path.join(BASE, "self_profile.png"))
+        log("bio saved", [l.strip() for l in tab.inner_text("body").splitlines() if l.strip()][-20:])
+        tab.close()
+    except Exception as e:
+        log("profile probe err", str(e)[:200])
+
+def probe_her(page):
+    try:
+        tab = page.context.new_page()
+        tab.goto("https://www.douyin.com/search/" + NAME + "?type=user",
+                 wait_until="domcontentloaded", timeout=60000)
+        tab.wait_for_timeout(10000)
+        tab.screenshot(path=os.path.join(BASE, "her_search.png"))
+        log("her search", [l.strip() for l in tab.inner_text("body").splitlines() if l.strip()][-30:])
+        tab.close()
+    except Exception as e:
+        log("her probe err", str(e)[:150])
+
 def open_dm(page):
     for _ in range(6):
         try:
@@ -218,15 +273,19 @@ def main():
             log("NOT_LOGGED_IN")
             return
         open_dm(page)
+
         if state.get("feed_probed") is False:
             state["feed_probed"] = True
             save_state(state)
             share_video(page, state)
+        if state.get("her_probed") is False:
+            state["her_probed"] = True
+            save_state(state)
+            probe_her(page)
         baseline = panel_lines(page)
         log("baseline", baseline)
-        for l in baseline:
-            if l not in state["seen"] and l not in state["own"]:
-                state["seen"].append(l)
+        if "last_panel" not in state:
+            state["last_panel"] = baseline
         save_state(state)
         cycle = 0
         while True:
@@ -244,7 +303,15 @@ def main():
                 lines = panel_lines(page)
                 cards = extract_cards(page)
                 state["cards"] = cards
-                new = [l for l in lines if l not in state["seen"] and l not in state["own"]]
+                prev = list(state.get("last_panel", []))
+                new = []
+                for l in lines:
+                    if l in prev:
+                        prev.remove(l)
+                    elif l not in state["own"]:
+                        new.append(l)
+                state["last_panel"] = lines
+                save_state(state)
                 if not new:
                     continue
                 log("new incoming", new)
@@ -266,6 +333,7 @@ def main():
                 for l in out:
                     state["own"].append(l)
                     state["history"].append({"role": "assistant", "content": l})
+                state["last_panel"] = panel_lines(page)
                 save_state(state)
             except Exception as e:
                 log("cycle err", str(e)[:200])
