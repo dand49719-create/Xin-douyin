@@ -413,7 +413,7 @@ def main():
                 for l in lines:
                     if l in prev:
                         prev.remove(l)
-                    elif l not in state["own"]:
+                    elif l not in state["own"][-50:]:
                         new.append(l)
                 if lines:
                     state["last_panel"] = lines
